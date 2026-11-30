@@ -145,6 +145,14 @@ body::before {
   text-align: center;
 }
 
+.clue-nav-button {
+  cursor: pointer;
+}
+
+.clue-nav-button:disabled {
+  cursor: not-allowed;
+}
+
 .clue-navigation {
   position: absolute;
   z-index: 4;
@@ -225,6 +233,7 @@ body::before {
 }
 
 .page-shell {
+  pointer-events: none;
   position: relative;
   z-index: 3;
   display: flex;
@@ -235,7 +244,10 @@ body::before {
   gap: clamp(5px, 1vh, 12px);
   padding: clamp(8px, 2vh, 20px) 18px 8px;
 }
-
+.page-shell button,
+.page-shell input {
+  pointer-events: auto;
+}
 main {
   display: flex;
   width: min(100%, 760px);
@@ -578,11 +590,9 @@ footer {
     top: var(--mobile-stage-height);
     display: block;
     width: 100%;
-    height: min(
-      24vh,
-      190px,
-      calc(100vh - 13vh - var(--mobile-stage-height) - clamp(64px, 10vh, 92px) - 205px - 12px)
-    );
+    height: min(24vh,
+        190px,
+        calc(100vh - 13vh - var(--mobile-stage-height) - clamp(64px, 10vh, 92px) - 205px - 12px));
     background-image:
       linear-gradient(180deg, rgba(7, 9, 16, .2), rgba(7, 9, 16, .55)),
       url('/images/theater-audience.jpg');

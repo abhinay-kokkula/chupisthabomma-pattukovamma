@@ -3,6 +3,7 @@ package com.abhi.cbpv_backend.controller;
 import com.abhi.cbpv_backend.entity.Movie;
 import com.abhi.cbpv_backend.service.MovieService;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -23,8 +24,14 @@ public class MovieController {
     }
 
     @PostMapping
-    public Movie addMovie(@RequestBody Movie movie) {
-        return movieService.addMovie(movie);
+    public ResponseEntity<?> addMovie(@RequestBody Movie movie) {
+        try {
+            return ResponseEntity.ok(movieService.addMovie(movie));
+        } catch (RuntimeException e) {
+            return ResponseEntity
+                    .badRequest()
+                    .body(e.getMessage());
+        }
     }
 
     @GetMapping("/{id}")
@@ -43,4 +50,5 @@ public class MovieController {
             @RequestBody Movie movie) {
         return movieService.updateMovie(id, movie);
     }
+
 }
