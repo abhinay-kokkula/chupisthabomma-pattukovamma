@@ -10,8 +10,7 @@ import {
 } from 'lucide-react'
 import TheaterScene from './components/TheaterScene'
 
-const API_URL = 'http://localhost:8080'
-
+const API_URL = "https://chupisthabomma-pattukovamma.onrender.com";
 const MAX_CHANCES = 5
 const MAX_CLUES = 5
 
