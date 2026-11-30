@@ -19,8 +19,13 @@ public class MovieService {
     }
 
     public Movie addMovie(Movie movie) {
-        return movieRepository.save(movie);
+
+    if (movieRepository.existsByTitleIgnoreCase(movie.getTitle())) {
+        throw new RuntimeException("Movie already exists!");
     }
+
+    return movieRepository.save(movie);
+}
 
     public Movie getMovieById(Long id) {
         return movieRepository.findById(id).orElse(null);

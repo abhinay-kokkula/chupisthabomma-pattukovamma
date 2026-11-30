@@ -1,15 +1,42 @@
+
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { ArrowRight, CircleCheck, CircleX, Lightbulb, Search } from 'lucide-react'
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleX,
+  Lightbulb,
+  Search,
+} from 'lucide-react'
 import TheaterScene from './components/TheaterScene'
-import { movieDataset } from './data/movies'
+
+const API_URL = 'http://localhost:8080'
 
 const MAX_CHANCES = 5
 const MAX_CLUES = 5
 
+interface MovieScene {
+  src: string
+  alt: string
+}
+
+interface MovieImageResponse {
+  id: number
+  imageUrl: string
+  difficulty: string
+}
+
+interface Movie {
+  id: number
+  title: string
+  answer: string
+  scenes: MovieScene[]
+}
+
 type GameStatus = 'playing' | 'won' | 'lost'
 
 interface GameState {
+  movies: Movie[]
   movieIndex: number
   usedChances: number
   hintsUsed: number
@@ -23,10 +50,13 @@ type GameAction =
   | { type: 'hint' }
   | { type: 'navigate'; index: number }
   | { type: 'next-movie' }
+  | { type: 'load-movies'; movies: Movie[] }
+  | { type: 'load-images'; movieId: number; scenes: MovieScene[] }
 
 function createInitialGameState(): GameState {
   return {
-    movieIndex: Math.floor(Math.random() * movieDataset.length),
+    movies: [],
+    movieIndex: 0,
     usedChances: 0,
     hintsUsed: 0,
     currentClue: 0,
@@ -36,9 +66,31 @@ function createInitialGameState(): GameState {
 }
 
 function gameReducer(state: GameState, action: GameAction): GameState {
-  if (action.type === 'next-movie') {
+  if (action.type === 'load-movies') {
     return {
-      movieIndex: (state.movieIndex + 1) % movieDataset.length,
+      ...state,
+      movies: action.movies,
+      movieIndex: Math.floor(Math.random() * action.movies.length),
+    }
+  }
+
+  if (action.type === 'load-images') {
+    return {
+      ...state,
+      movies: state.movies.map((movie) =>
+        movie.id === action.movieId
+          ? { ...movie, scenes: action.scenes }
+          : movie
+      ),
+    }
+  }
+
+  if (action.type === 'next-movie') {
+    if (state.movies.length === 0) return state
+
+    return {
+      ...state,
+      movieIndex: (state.movieIndex + 1) % state.movies.length,
       usedChances: 0,
       hintsUsed: 0,
       currentClue: 0,
@@ -49,14 +101,24 @@ function gameReducer(state: GameState, action: GameAction): GameState {
 
   if (state.status !== 'playing') return state
 
+  const movie = state.movies[state.movieIndex]
+
+  if (!movie || movie.scenes.length === 0) return state
+
   if (action.type === 'navigate') {
-    const movie = movieDataset[state.movieIndex]
-    const lastVisibleClue = Math.min(state.hintsUsed, movie.scenes.length - 1, MAX_CLUES - 1)
+    const lastVisibleClue = Math.min(
+      state.hintsUsed,
+      movie.scenes.length - 1,
+      MAX_CLUES - 1
+    );
 
     return {
       ...state,
-      currentClue: Math.max(0, Math.min(action.index, lastVisibleClue)),
-    }
+      currentClue: Math.max(
+        0,
+        Math.min(action.index, lastVisibleClue)
+      ),
+    };
   }
 
   const usedChances = state.usedChances + 1
@@ -65,13 +127,20 @@ function gameReducer(state: GameState, action: GameAction): GameState {
     return {
       ...state,
       usedChances,
-      status: action.correct ? 'won' : usedChances >= MAX_CHANCES ? 'lost' : 'playing',
+      status: action.correct
+        ? 'won'
+        : usedChances >= MAX_CHANCES
+          ? 'lost'
+          : 'playing',
       lastAnswerCorrect: action.correct,
     }
   }
 
-  const movie = movieDataset[state.movieIndex]
-  const hintsUsed = Math.min(state.hintsUsed + 1, movie.scenes.length - 1, MAX_CLUES - 1)
+  const hintsUsed = Math.min(
+    state.hintsUsed + 1,
+    movie.scenes.length - 1,
+    MAX_CLUES - 1
+  )
 
   return {
     ...state,
@@ -88,42 +157,187 @@ function normalizeAnswer(value: string) {
 }
 
 function App() {
-  const [game, dispatch] = useReducer(gameReducer, undefined, createInitialGameState)
+  const [game, dispatch] = useReducer(
+    gameReducer,
+    undefined,
+    createInitialGameState
+  )
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [guess, setGuess] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
+
   const inputRef = useRef<HTMLInputElement>(null)
   const searchRef = useRef<HTMLDivElement>(null)
 
-  const movie = movieDataset[game.movieIndex]
-  const visibleClueCount = Math.min(game.hintsUsed, movie.scenes.length - 1, MAX_CLUES - 1) + 1
+  const movie = game.movies[game.movieIndex]
+
+  // Fetch movie details only once
+  useEffect(() => {
+    let cancelled = false
+
+    async function fetchMovies() {
+      try {
+        setLoading(true)
+        setLoadError('')
+
+        const response = await fetch(`${API_URL}/api/movies`)
+
+        if (!response.ok) {
+          throw new Error('Failed to retrieve movies from backend.')
+        }
+
+        const data = await response.json()
+
+        if (!Array.isArray(data) || data.length === 0) {
+          throw new Error('No movies are available.')
+        }
+
+        const movies: Movie[] = data.map((item: {
+          id: number
+          title: string
+          answer: string
+        }) => ({
+          id: item.id,
+          title: item.title,
+          answer: item.answer,
+          scenes: [],
+        }))
+
+        if (!cancelled) {
+          dispatch({ type: 'load-movies', movies })
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof Error ? error.message : 'Something went wrong.'
+          )
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchMovies()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Fetch images only for the currently selected movie
+  useEffect(() => {
+    if (!movie || movie.scenes.length > 0) return
+
+    let cancelled = false
+
+    async function fetchMovieImages() {
+      try {
+        setLoadError('')
+
+        const response = await fetch(
+          `${API_URL}/api/movies/${movie!.id}/images`
+        )
+
+        if (!response.ok) {
+          throw new Error('Failed to load movie images.')
+        }
+
+        const images: MovieImageResponse[] = await response.json()
+
+        const difficultyOrder = [
+          'HARDER',
+          'HARD',
+          'MEDIUM',
+          'EASY',
+          'EASIEST',
+        ]
+
+        images.sort(
+          (a, b) =>
+            difficultyOrder.indexOf(a.difficulty) -
+            difficultyOrder.indexOf(b.difficulty)
+        )
+
+        if (images.length !== 5) {
+          throw new Error('This movie must have exactly five images.')
+        }
+
+        const scenes: MovieScene[] = images.map((image, index) => ({
+          src: image.imageUrl,
+          alt: `${movie!.title} clue ${index + 1}`,
+        }))
+
+        if (!cancelled) {
+          dispatch({
+            type: 'load-images',
+            movieId: movie!.id,
+            scenes,
+          })
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof Error ? error.message : 'Failed to load images.'
+          )
+        }
+      }
+    }
+
+    fetchMovieImages()
+
+    return () => {
+      cancelled = true
+    }
+  }, [movie?.id, movie?.scenes.length])
+
+  const visibleClueCount = movie
+    ? Math.min(game.hintsUsed, movie.scenes.length - 1, MAX_CLUES - 1) + 1
+    : 1
+
   const suggestions = useMemo(() => {
     const query = guess.trim().toLowerCase()
+
     return query
-      ? movieDataset
-          .map((item) => item.title)
-          .filter((title) => title.toLowerCase().includes(query))
-          .slice(0, 7)
+      ? game.movies
+        .map((item) => item.title)
+        .filter((title) => title.toLowerCase().includes(query))
+        .slice(0, 7)
       : []
-  }, [guess])
-  const resultMessage = game.status === 'won'
-    ? `Correct! The movie was ${movie.title}`
-    : game.status === 'lost'
-      ? `Movie name was ${movie.title}`
-      : game.lastAnswerCorrect === false
-        ? 'Not quite! Try another guess.'
-      : ''
+  }, [guess, game.movies])
+
+  const resultMessage = !movie
+    ? ''
+    : game.status === 'won'
+      ? `Correct! The movie was ${movie.title}`
+      : game.status === 'lost'
+        ? `Movie name was ${movie.title}`
+        : game.lastAnswerCorrect === false
+          ? 'Not quite! Try another guess.'
+          : ''
 
   useEffect(() => {
     const closeSuggestionsOnOutsideClick = (event: PointerEvent) => {
-      if (event.target instanceof Node && !searchRef.current?.contains(event.target)) {
+      if (
+        event.target instanceof Node &&
+        !searchRef.current?.contains(event.target)
+      ) {
         setSuggestionsOpen(false)
         setActiveSuggestion(-1)
       }
     }
 
     document.addEventListener('pointerdown', closeSuggestionsOnOutsideClick)
-    return () => document.removeEventListener('pointerdown', closeSuggestionsOnOutsideClick)
+
+    return () =>
+      document.removeEventListener(
+        'pointerdown',
+        closeSuggestionsOnOutsideClick
+      )
   }, [])
 
   const closeSuggestions = () => {
@@ -138,23 +352,28 @@ function App() {
   }
 
   const checkAnswer = () => {
-    if (game.status !== 'playing') return
+    if (game.status !== 'playing' || !movie) return
 
     const answer = guess.trim()
+
     closeSuggestions()
+
     if (!answer) {
       inputRef.current?.focus()
       return
     }
 
-    const correct = [movie.title, ...movie.aliases]
-      .some((title) => normalizeAnswer(title) === normalizeAnswer(answer))
+    const correct = [movie.title, movie.answer].some(
+      (title) => normalizeAnswer(title) === normalizeAnswer(answer)
+    )
 
     dispatch({ type: 'answer', correct })
     setGuess('')
   }
 
-  const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleInputKeyDown = (
+    event: KeyboardEvent<HTMLInputElement>
+  ) => {
     if (event.key === 'Escape') {
       closeSuggestions()
       return
@@ -162,14 +381,20 @@ function App() {
 
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (suggestions.length === 0) return
+
       event.preventDefault()
       setSuggestionsOpen(true)
 
       const direction = event.key === 'ArrowDown' ? 1 : -1
+
       setActiveSuggestion((current) => {
         if (current < 0) return direction > 0 ? 0 : suggestions.length - 1
-        return (current + direction + suggestions.length) % suggestions.length
+
+        return (
+          (current + direction + suggestions.length) % suggestions.length
+        )
       })
+
       return
     }
 
@@ -183,7 +408,42 @@ function App() {
     dispatch({ type: 'next-movie' })
     setGuess('')
     closeSuggestions()
+
     requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  // Initial loading screen
+  if (loading) {
+    return <div className="page-shell">Loading movies...</div>
+  }
+
+  // Error screen
+  if (loadError && !movie) {
+    return <div className="page-shell">{loadError}</div>
+  }
+
+  if (!movie) {
+    return <div className="page-shell">No movies available.</div>
+  }
+
+  // Wait for the selected movie's images
+  if (movie.scenes.length === 0) {
+    return (
+      <div className="page-shell">
+        {loadError || 'Loading movie images...'}
+        {loadError && (
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError('')
+              dispatch({ type: 'load-images', movieId: movie.id, scenes: [] })
+            }}
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -192,8 +452,11 @@ function App() {
         scene={movie.scenes[game.currentClue]}
         currentClue={game.currentClue}
         visibleClueCount={visibleClueCount}
-        onChangeClue={(index) => dispatch({ type: 'navigate', index })}
+        onChangeClue={(index) =>
+          dispatch({ type: 'navigate', index })
+        }
       />
+
       <div className="page-shell">
         <main>
           <header className="intro">
@@ -209,10 +472,18 @@ function App() {
                 checkAnswer()
               }}
             >
-              <label className="answer-label" htmlFor="movie-search">Your answer</label>
+              <label className="answer-label" htmlFor="movie-search">
+                Your answer
+              </label>
+
               <div className="answer-row">
                 <div className="search-wrap" ref={searchRef}>
-                  <Search className="search-icon" size={18} aria-hidden="true" />
+                  <Search
+                    className="search-icon"
+                    size={18}
+                    aria-hidden="true"
+                  />
+
                   <input
                     ref={inputRef}
                     id="movie-search"
@@ -222,9 +493,19 @@ function App() {
                     autoComplete="off"
                     role="combobox"
                     aria-autocomplete="list"
-                    aria-expanded={suggestionsOpen && suggestions.length > 0}
-                    aria-controls={suggestions.length > 0 ? 'movie-suggestions' : undefined}
-                    aria-activedescendant={activeSuggestion >= 0 ? `suggestion-${activeSuggestion}` : undefined}
+                    aria-expanded={
+                      suggestionsOpen && suggestions.length > 0
+                    }
+                    aria-controls={
+                      suggestions.length > 0
+                        ? 'movie-suggestions'
+                        : undefined
+                    }
+                    aria-activedescendant={
+                      activeSuggestion >= 0
+                        ? `suggestion-${activeSuggestion}`
+                        : undefined
+                    }
                     value={guess}
                     disabled={game.status !== 'playing'}
                     onChange={(event) => {
@@ -232,16 +513,28 @@ function App() {
                       setSuggestionsOpen(true)
                       setActiveSuggestion(-1)
                     }}
-                    onFocus={() => suggestions.length > 0 && setSuggestionsOpen(true)}
+                    onFocus={() =>
+                      suggestions.length > 0 && setSuggestionsOpen(true)
+                    }
                     onKeyDown={handleInputKeyDown}
                   />
+
                   {suggestionsOpen && suggestions.length > 0 && (
-                    <div id="movie-suggestions" className="suggestions" role="listbox" aria-label="Movie suggestions">
+                    <div
+                      id="movie-suggestions"
+                      className="suggestions"
+                      role="listbox"
+                      aria-label="Movie suggestions"
+                    >
                       {suggestions.map((title, index) => (
                         <button
                           key={title}
                           id={`suggestion-${index}`}
-                          className={index === activeSuggestion ? 'suggestion active' : 'suggestion'}
+                          className={
+                            index === activeSuggestion
+                              ? 'suggestion active'
+                              : 'suggestion'
+                          }
                           type="button"
                           role="option"
                           aria-selected={index === activeSuggestion}
@@ -254,13 +547,22 @@ function App() {
                     </div>
                   )}
                 </div>
-                <button className="submit-btn" type="submit" disabled={game.status !== 'playing'}>
+
+                <button
+                  className="submit-btn"
+                  type="submit"
+                  disabled={game.status !== 'playing'}
+                >
                   Check answer <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
 
               <div className="game-meta">
-                <span>Chances left: <strong>{MAX_CHANCES - game.usedChances}</strong></span>
+                <span>
+                  Chances left:{' '}
+                  <strong>{MAX_CHANCES - game.usedChances}</strong>
+                </span>
+
                 <button
                   className="hint-btn"
                   type="button"
@@ -273,24 +575,43 @@ function App() {
               </div>
 
               {game.status !== 'playing' && (
-                <button className="replay-btn" type="button" onClick={startNextMovie}>
+                <button
+                  className="replay-btn"
+                  type="button"
+                  onClick={startNextMovie}
+                >
                   FIND ANOTHER BOMMA
                 </button>
               )}
 
-              <div className="chance-marks" aria-label={`${game.usedChances} of ${MAX_CHANCES} chances used`}>
-                {Array.from({ length: game.usedChances }, (_, index) => {
-                  const isCorrect = game.status === 'won' && index === game.usedChances - 1
-                  return (
-                    <span
-                      key={index}
-                      className={isCorrect ? 'chance-mark correct' : 'chance-mark'}
-                      aria-label={isCorrect ? 'Correct answer' : 'Chance used'}
-                    >
-                      {isCorrect ? '✓' : '×'}
-                    </span>
-                  )
-                })}
+              <div
+                className="chance-marks"
+                aria-label={`${game.usedChances} of ${MAX_CHANCES} chances used`}
+              >
+                {Array.from(
+                  { length: game.usedChances },
+                  (_, index) => {
+                    const isCorrect =
+                      game.status === 'won' &&
+                      index === game.usedChances - 1
+
+                    return (
+                      <span
+                        key={index}
+                        className={
+                          isCorrect
+                            ? 'chance-mark correct'
+                            : 'chance-mark'
+                        }
+                        aria-label={
+                          isCorrect ? 'Correct answer' : 'Chance used'
+                        }
+                      >
+                        {isCorrect ? '✓' : '×'}
+                      </span>
+                    )
+                  }
+                )}
               </div>
             </form>
           </section>
@@ -298,14 +619,21 @@ function App() {
 
         {resultMessage && (
           <div
-            className={`feedback visible ${game.status === 'won' ? 'won' : 'lost'}`}
+            className={`feedback visible ${game.status === 'won' ? 'won' : 'lost'
+              }`}
             role="status"
             aria-live="polite"
           >
-            {game.status === 'won' ? <CircleCheck size={15} aria-hidden="true" /> : <CircleX size={15} aria-hidden="true" />}
+            {game.status === 'won' ? (
+              <CircleCheck size={15} aria-hidden="true" />
+            ) : (
+              <CircleX size={15} aria-hidden="true" />
+            )}
+
             <span>{resultMessage}</span>
           </div>
         )}
+
         <footer>Made for the love of Telugu cinema</footer>
       </div>
     </>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBPV | Admin Dashboard</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+
+    <div class="admin-container">
+        <h1>Chupisthabomma Pattukovamma</h1>
+        <h2>Admin Dashboard</h2>
+        <p>Manage your movie collection and images.</p>
+
+        <div id="message"></div>
+
+        <section id="login-section">
+            <h3>Admin Login</h3>
+            <input type="text" id="username" placeholder="Username">
+            <input type="password" id="password" placeholder="Password">
+            <button id="login-btn">Login</button>
+        </section>
+
+        <section id="dashboard" hidden>
+
+            <div class="dashboard-header">
+                <h2>Welcome to Movie Management</h2>
+                <p>Manage your game content easily.</p>
+            </div>
+
+            <!-- Navigation -->
+            <div class="dashboard-navigation">
+
+                <button type="button" id="show-add-btn" class="nav-card">
+                    <span class="nav-icon">＋</span>
+                    <span class="nav-title">Add Movie</span>
+                    <span class="nav-description">
+                        Add a new movie with five difficulty-level images.
+                    </span>
+                </button>
+
+                <button type="button" id="show-manage-btn" class="nav-card">
+                    <span class="nav-icon">▤</span>
+                    <span class="nav-title">Manage Movies</span>
+                    <span class="nav-description">
+                        View, search, edit and delete existing movies.
+                    </span>
+                </button>
+
+            </div>
+
+            <!-- ADD MOVIE SECTION -->
+            <section id="add-movie-section" hidden>
+
+                <div class="movie-form">
+                    <h3>Add New Movie</h3>
+
+                    <input type="text" id="movie-name" placeholder="Enter Movie Name" required>
+
+                    <div class="form-divider">
+                        <h4>Movie Images</h4>
+                        <p>Upload one image for each difficulty level.</p>
+                    </div>
+                    <label>HARDER Image</label>
+                    <input type="file" id="harder-image" accept="image/*" required>
+
+                    <label>HARD Image</label>
+                    <input type="file" id="hard-image" accept="image/*" required>
+
+                    <label>MEDIUM Image</label>
+                    <input type="file" id="medium-image" accept="image/*" required>
+
+                    <label>EASY Image</label>
+                    <input type="file" id="easy-image" accept="image/*" required>
+
+                    <label>EASIEST Image</label>
+                    <input type="file" id="easiest-image" accept="image/*" required>
+
+                    <button id="submit-movie-btn">Submit Movie</button>
+
+                    <p id="movie-message"></p>
+                </div>
+
+            </section>
+
+            <!-- MANAGE MOVIES SECTION -->
+            <section id="manage-movies-section" hidden>
+
+                <div class="movie-list-section">
+                    <h3>Manage Movies</h3>
+
+                    <p>Total Movies:
+                        <span id="movie-count">0</span>
+                    </p>
+
+                    <input type="text" id="movie-search" placeholder="Search movies by name...">
+
+                    <button id="load-movies-btn">Refresh Movies</button>
+
+                    <div id="movie-list"></div>
+                </div>
+
+            </section>
+
+            <button id="logout-btn">Logout</button>
+
+        </section>
+    </div>
+
+    <script src="admin.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
+
+</body>
+
+</html>
