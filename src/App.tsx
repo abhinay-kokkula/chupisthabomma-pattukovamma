@@ -7,6 +7,8 @@ import {
   CircleX,
   Lightbulb,
   Search,
+  Info,
+  X,
 } from 'lucide-react'
 import TheaterScene from './components/TheaterScene'
 
@@ -164,6 +166,7 @@ function App() {
 
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [showInstructions, setShowInstructions] = useState(false)
   const [guess, setGuess] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(-1)
@@ -459,7 +462,19 @@ function App() {
       <div className="page-shell">
         <main>
           <header className="intro">
-            <h1>CHUPISTHABOMMA PATTUKOVAMMA</h1>
+            <div className="intro-heading">
+              <h1>CHUPISTHABOMMA PATTUKOVAMMA</h1>
+              <button
+                type="button"
+                className="how-to-play-button"
+                onClick={() => setShowInstructions(true)}
+                aria-label="How to play"
+                title="How to play"
+              >
+                <Info size={20} />
+              </button>
+            </div>
+
             <p>TFI LOVERS CAN FOUND IN ONE BOMMA!</p>
           </header>
 
@@ -635,7 +650,44 @@ function App() {
 
         <footer>Made for the love of Telugu cinema</footer>
       </div>
+      {showInstructions && (
+        <div className="instructions-overlay">
+          <div
+            className="instructions-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="instructions-title"
+          >
+            <button
+              type="button"
+              className="instructions-close"
+              onClick={() => setShowInstructions(false)}
+              aria-label="Close instructions"
+            >
+              <X size={16} />
+            </button>
+
+            <h2 id="instructions-title">HOW TO PLAY</h2>
+
+            <p>Think you know Tollywood? Put your movie knowledge to the test!</p>
+
+            <ol>
+              <li>Identify the movie by observing the scene images.</li>
+              <li>Click <strong>Need a hint?</strong> to reveal another clue. Each hint uses one chance.</li>
+              <li>Type your movie name in the answer box.</li>
+              <li>Click <strong>Check answer</strong> to submit your guess. You have 5 chances.</li>
+              <li>Guess correctly to win, or use all 5 chances to reveal the answer.</li>
+              <li>Click <strong>FIND ANOTHER BOMMA</strong> to play again.</li>
+            </ol>
+
+            <p className="instructions-footer">
+              Chupisthabomma... Pattukovamma! 🎬
+            </p>
+          </div>
+        </div>
+      )}
     </>
+
   )
 }
 
