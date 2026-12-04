@@ -14,49 +14,51 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class SecurityConfig {
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
-            throws Exception {
+        @Bean
+        public SecurityFilterChain securityFilterChain(HttpSecurity http)
+                        throws Exception {
 
-        http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/images/upload",
-                                "/api/movies",
-                                "/api/movies/*/images")
-                        .authenticated()
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/movies/*")
-                        .authenticated()
-                        .requestMatchers(
-                                HttpMethod.DELETE,
-                                "/api/movies/*")
-                        .authenticated()
-                        .anyRequest().permitAll())
-                .httpBasic(basic -> {
-                });
+                http
+                                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                                .csrf(csrf -> csrf.disable())
+                                .authorizeHttpRequests(auth -> auth
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/images/upload",
+                                                                "/api/movies",
+                                                                "/api/movies/*/images")
+                                                .authenticated()
+                                                .requestMatchers(
+                                                                HttpMethod.PUT,
+                                                                "/api/movies/*")
+                                                .authenticated()
+                                                .requestMatchers(
+                                                                HttpMethod.DELETE,
+                                                                "/api/movies/*")
+                                                .authenticated()
+                                                .anyRequest().permitAll())
+                                .httpBasic(basic -> {
+                                });
 
-        return http.build();
-    }
+                return http.build();
+        }
 
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
+        @Bean
+        public CorsConfigurationSource corsConfigurationSource() {
+                CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(List.of("http://localhost:5173"));
-        config.setAllowedMethods(
-                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        config.setAllowCredentials(true);
+                config.setAllowedOrigins(List.of(
+                                "http://localhost:5173",
+                                "https://chupisthabomma-pattukovamma.vercel.app"));
+                config.setAllowedMethods(
+                                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+                config.setAllowCredentials(true);
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration("/**", config);
+                source.registerCorsConfiguration("/**", config);
 
-        return source;
-    }
+                return source;
+        }
 }

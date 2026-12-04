@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:8080";
+const API_URL = "https://chupisthabomma-pattukovamma.onrender.com";
 let adminCredentials = null;
 let allMovies = [];
 async function compressImage(file) {
