@@ -3,7 +3,6 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import {
   ArrowRight,
-  CircleCheck,
   CircleX,
   Lightbulb,
   Search,
@@ -349,16 +348,6 @@ function App() {
       : []
   }, [guess, game.movies])
 
-  const resultMessage = !movie
-    ? ''
-    : game.status === 'won'
-      ? `Correct! The movie was ${movie.title}`
-      : game.status === 'lost'
-        ? `GAME OVER! The movie was ${movie.title}`
-        : game.lastAnswerCorrect === false
-          ? 'Not quite! Try another guess.'
-          : ''
-
   useEffect(() => {
     const closeSuggestionsOnOutsideClick = (event: PointerEvent) => {
       if (
@@ -655,6 +644,8 @@ function App() {
           left: 50%;
           transform: translateX(-50%);
           z-index: 1001;
+          width: min(92vw, 480px);
+          box-sizing: border-box;
           padding: 16px 26px;
           border: 1px solid rgba(255, 215, 90, 0.75);
           border-radius: 18px;
@@ -676,6 +667,44 @@ function App() {
           margin-top: 5px;
           font-size: 0.95rem;
           font-weight: 600;
+        }
+
+        .cbpv-win-banner .win-replay-prompt {
+          margin-top: 12px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          opacity: 0.82;
+        }
+
+        .cbpv-win-banner .replay-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          margin-top: 10px;
+          padding: 11px 20px;
+          border: 1px solid #8a5700;
+          border-radius: 10px;
+          background: linear-gradient(135deg, #9a5b00, #704000);
+          color: #fffaf0;
+          font-size: 0.88rem;
+          font-weight: 800;
+          letter-spacing: 0.045em;
+          cursor: pointer;
+          box-shadow: 0 4px 12px rgba(84, 45, 0, 0.2);
+          transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
+        }
+
+        .cbpv-win-banner .replay-btn:hover {
+          transform: translateY(-1px);
+          background: linear-gradient(135deg, #784600, #583300);
+          box-shadow: 0 7px 16px rgba(84, 45, 0, 0.25);
+        }
+
+        .cbpv-win-banner .replay-btn:focus-visible {
+          outline: 3px solid #542d00;
+          outline-offset: 3px;
         }
 
         .cbpv-confetti-piece {
@@ -729,6 +758,14 @@ function App() {
           <div className="cbpv-win-banner" role="status" aria-live="polite">
             <strong>🎉 SUPER! CORRECT ANSWER! 🎬</strong>
             <span>You guessed {movie.title}!</span>
+            <div className="win-replay-prompt">Ready for another challenge?</div>
+            <button
+              className="replay-btn"
+              type="button"
+              onClick={startNextMovie}
+            >
+              FIND ANOTHER BOMMA →
+            </button>
           </div>
         </>
       )}
@@ -916,26 +953,6 @@ function App() {
             </form>
           </section>
         </main>
-
-        {resultMessage && game.status === 'won' && (
-          <div
-            className="feedback visible won"
-            role="status"
-            aria-live="polite"
-          >
-            <CircleCheck size={18} aria-hidden="true" />
-            <div className="feedback-content">
-              <span>{resultMessage}</span>
-              <button
-                className="replay-btn"
-                type="button"
-                onClick={startNextMovie}
-              >
-                FIND ANOTHER BOMMA
-              </button>
-            </div>
-          </div>
-        )}
 
         <footer>Made for the love of Telugu cinema</footer>
       </div>
